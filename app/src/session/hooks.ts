@@ -14,6 +14,7 @@ import { getPassage, type Passage } from "../lib/scripture/text";
 import { DEFAULT_TRANSLATION } from "../lib/scripture/translations";
 import { watchSettings, type Settings } from "../lib/settings";
 import { useReadySession } from "./SessionProvider";
+import { OPEN_FOR_MS } from "../lib/prayShortcut";
 
 export function useLatestPrompt(): { prompt: Prompt | null; loaded: boolean } {
   const [state, setState] = useState<{ prompt: Prompt | null; loaded: boolean }>({ prompt: null, loaded: false });
@@ -384,4 +385,16 @@ export function usePassage(refId: string | null): { passage: Passage | null; fai
     return () => { live = false; };
   }, [key, refId, bibleVersion]);
   return state.key === key ? { passage: state.passage, failed: state.failed } : { passage: null, failed: false };
+}
+
+/** Whether I've prayed for the latest prompt (posted, or a post is waiting to send), for "pray first". */
+export function usePrayedLatest(): { latestPromptId: string | null; prayed: boolean; open: boolean } {
+  const { prompt } = useLatestPrompt();
+  const { posts: mine } = useMyPosts();
+  const { items: queued } = useOutbox();
+  const now = useNow(60_000);
+  const latestPromptId = prompt?.id ?? null;
+  const prayed = !!latestPromptId && (mine.some((p) => p.promptId === latestPromptId) || queued.some((q) => q.prompt.id === latestPromptId));
+  const open = !!prompt && now - prompt.firedAt.getTime() < OPEN_FOR_MS;
+  return { latestPromptId, prayed, open };
 }

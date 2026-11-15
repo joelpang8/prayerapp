@@ -12,7 +12,8 @@ import { addComment, canDeleteComment, deleteComment, MAX_COMMENT, type Comment 
 import type { Profile } from "../../lib/profile";
 import { watchMyPost, type Post } from "../../lib/posts";
 import { reactionInfo } from "../../lib/reactions";
-import { useComments, useFeed, useHidden, useMyPosts, useReactions } from "../../session/hooks";
+import { useComments, useFeed, useHidden, useMyPosts, usePrayedLatest, useReactions } from "../../session/hooks";
+import { isLocked } from "../../lib/prayLock";
 import { useReadySession } from "../../session/SessionProvider";
 import { useProfiles } from "../../session/useProfiles";
 import { locale, t } from "../../i18n";
@@ -37,11 +38,14 @@ export default function PostScreen() {
   const older = useOlderPostOfMine(recentLoaded && !recent ? id : null, me.uid);
   const post = recent ?? older.post;
   const loaded = recentLoaded && (!!recent || older.loaded);
-  const comments = useComments(post?.id ?? null, post?.authorId ?? null);
+  // "Pray first": a friend's prayer for today stays locked until I've prayed (nothing of it is loaded).
+  const lock = usePrayedLatest();
+  const locked = !!post && isLocked(post, { uid: me.uid, ...lock });
+  const comments = useComments(locked ? null : post?.id ?? null, post?.authorId ?? null);
   const { isHidden } = useHidden();
   // Comments I've reported stay hidden from me.
   const shownComments = post ? comments.filter((c) => !isHidden({ postId: post.id, commentId: c.id })) : [];
-  const reactions = useReactions(post?.id ?? null, post?.authorId ?? null);
+  const reactions = useReactions(locked ? null : post?.id ?? null, post?.authorId ?? null);
   const people = useProfiles(
     new Set([post?.authorId, ...comments.map((c) => c.authorId), ...reactions.map((r) => r.authorId)].filter((u): u is string => !!u && u !== me.uid)),
   );
@@ -50,6 +54,17 @@ export default function PostScreen() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (post && locked) {
+    return (
+      <View style={styles.root}>
+        <View style={styles.content}>
+          <EmptyState icon="lock-closed-outline" title={t("locked.postTitle")} message={t("locked.postBody")} />
+          {lock.open && <Button title={t("today.prayNow")} onPress={() => router.replace("/compose")} />}
+        </View>
+      </View>
+    );
+  }
 
   if (!post) {
     return (

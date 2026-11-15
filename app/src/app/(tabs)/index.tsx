@@ -19,7 +19,9 @@ import { WordOfTheDay } from "../../components/WordOfTheDay";
 import { setNotificationsEnabled, useNotificationPermission, useNotificationsEnabled } from "../../lib/notifications";
 import { shareInvite } from "../../lib/invite";
 import { ON_TIME_WINDOW_MS } from "../../lib/posts";
-import { useFeed, useHidden, useLatestPrompt, useMyPosts, useNow, useOutbox } from "../../session/hooks";
+import { useFeed, useHidden, useLatestPrompt, useMyPosts, useNow, useOutbox, usePrayedLatest } from "../../session/hooks";
+import { isLocked } from "../../lib/prayLock";
+import { LockedPrayers } from "../../components/LockedPrayers";
 import { useFriendGraph, useReadySession } from "../../session/SessionProvider";
 import { usePullToRefresh } from "../../session/usePullToRefresh";
 import { useProfiles } from "../../session/useProfiles";
@@ -66,7 +68,10 @@ export default function TodayScreen() {
   // Today's prayers (the latest prompt's) first; earlier ones only after "See earlier prayers".
   const [showEarlier, setShowEarlier] = useState(false);
   const { today: todaysPosts, earlier } = splitFeed(feed, prompt?.id ?? null);
-  const shownFeed = showEarlier ? [...todaysPosts, ...earlier] : todaysPosts;
+  // "Pray first": today's prayers from friends stay locked until I've prayed.
+  const lock = usePrayedLatest();
+  const todayLocked = todaysPosts.length > 0 && todaysPosts.some((p) => isLocked(p, { uid: profile.uid, ...lock }));
+  const shownFeed = [...(todayLocked ? [] : todaysPosts), ...(showEarlier ? earlier : [])];
   const allCollapsed = shownFeed.length > 0 && shownFeed.every((p) => collapsed.has(p.id));
   const names = useProfiles(new Set(feed.map((p) => p.authorId)));
 
@@ -170,6 +175,7 @@ export default function TodayScreen() {
       {feed.length > 0 && todaysPosts.length === 0 && !showEarlier && (
         <EmptyState icon="sunny-outline" title={t("today.noneYetTitle")} message={t("today.noneYetBody")} />
       )}
+      {todayLocked && <LockedPrayers authorIds={todaysPosts.map((p) => p.authorId)} canPray={lock.open} />}
       {shownFeed.map((post) => (
         <PostCard
           key={post.id}
