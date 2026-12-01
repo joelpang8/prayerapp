@@ -45,13 +45,23 @@ describe("lock screen countdown", () => {
     expect(nextCheckIn(null, at(1))).toBeNull();
   });
 
-  test("started on the phone only: no push tokens asked for or kept", () => {
+  test("push-to-start in push builds only, with an anonymous token; activity update tokens never kept", () => {
     const config = readFileSync("app.config.ts", "utf8");
-    expect(config).toMatch(/\n\s*"expo-live-activity",\n/);
-    expect(config).not.toMatch(/enablePushNotifications\s*:/);
+    expect(config).toContain('["expo-live-activity", { enablePushNotifications: remotePush }]');
     expect(config.indexOf('"./plugins/withTeamForAllTargets"')).toBeLessThan(config.indexOf('"expo-live-activity"'));
+    // The countdown hook never touches tokens; only the push-to-start token is saved, anonymously.
     const hook = readFileSync("src/session/useLiveActivity.ts", "utf8");
     expect(hook).not.toMatch(/TokenListener|PushToStart/);
+    const push = readFileSync("src/session/useCountdownPush.ts", "utf8");
+    expect(push).not.toMatch(/addActivityTokenListener/);
+    const token = readFileSync("src/lib/liveActivityToken.ts", "utf8");
+    // Nothing about the account goes with it.
+    expect(token).not.toMatch(/\buid\b|profile|currentUser/);
+    // Deleted on sign-out and before deleting the account.
+    expect(readFileSync("src/auth/signIn.ts", "utf8")).toContain("forgetCountdownToken(db)");
+    expect(readFileSync("src/app/delete-account.tsx", "utf8")).toContain("forgetCountdownToken(db)");
+    // The native patch that lets the app read the token and end a pushed countdown.
+    expect(readFileSync("patches/expo-live-activity+0.4.2.patch", "utf8")).toContain('AsyncFunction("endAllActivities")');
   });
 
   test("its image fits iOS's 4 KB limit", () => {

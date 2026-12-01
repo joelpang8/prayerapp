@@ -99,9 +99,10 @@ const config: ExpoConfig = {
     "expo-image",
     ["expo-localization", { supportedLocales: { ios: spanishReviewed ? ["en", "es"] : ["en"] } }],
     // The lock-screen countdown (a Live Activity) while the prompt is open.
-    // Started on the phone only: no push-to-start or update tokens (the
-    // plugin's enablePushNotifications stays off). Its candle image is
-    // assets/liveActivity/candle.png (iOS allows at most 4 KB).
+    // Started on the phone when the app is open, and (push builds, iOS
+    // 17.2+) by the server when the prompt fires, via an anonymous
+    // push-to-start token. Activity update tokens are never stored. Its
+    // candle image is assets/liveActivity/candle.png (at most 4 KB).
     // Before expo-live-activity: signs its widget extension with the same team.
     "./plugins/withTeamForAllTargets",
     // Before both widget extensions: gives each its own Info.plist reference
@@ -111,7 +112,10 @@ const config: ExpoConfig = {
     // before the extensions so it runs after them and lands after "Embed
     // Foundation Extensions" (before them, archiving fails with a cycle).
     ...(remotePush ? ["./plugins/withCrashlyticsSymbols"] : []),
-    "expo-live-activity",
+    // Push builds can have the countdown started by the server when the
+    // prompt fires (push-to-start, iOS 17.2+), via an anonymous token
+    // (src/lib/liveActivityToken.ts). Activity update tokens are never stored.
+    ["expo-live-activity", { enablePushNotifications: remotePush }] as [string, object],
     // The "Pray for" widget (Lock Screen and Home Screen), from my own prayer
     // list (src/widgets/PrayForWidget.tsx). Needs an App Group, which only the
     // paid team can use, so it's left out of free-team builds.

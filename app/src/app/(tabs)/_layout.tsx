@@ -16,6 +16,7 @@ import { useFriendGraph } from "../../session/SessionProvider";
 import { useLiveActivity } from "../../session/useLiveActivity";
 import { useReminder } from "../../session/useReminder";
 import { useLookBack } from "../../session/useLookBack";
+import { useCountdownPush } from "../../session/useCountdownPush";
 import { useActivitySubscription } from "../../session/useActivityNotifications";
 import { useMyCircles } from "../../session/useCircles";
 import { useCircleReminders } from "../../session/useCircleReminders";
@@ -107,6 +108,8 @@ export default function TabsLayout() {
   useReminder();
   // The weekly "look back" reminder, if turned on.
   useLookBack();
+  // The anonymous token that lets the server start the Lock Screen countdown.
+  useCountdownPush();
   // Push builds: this phone gets the daily "Time to pray" push only while the
   // app's notifications switch is on and the phone allows notifications.
   const permission = useNotificationPermission();

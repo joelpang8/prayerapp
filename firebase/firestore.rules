@@ -641,6 +641,26 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Lock Screen countdown push (anonymous) ----------
+    // liveActivityTokens/{installId}: one per phone install that has the
+    // Lock Screen countdown switch on, so the server can start the countdown
+    // when the daily prompt fires. Deliberately anonymous: no account id,
+    // name or anything else; the id is random and only that phone knows it.
+    // The phone writes and deletes its own (by knowing the id); nobody can
+    // read or list them (only the server, which sends the countdown).
+    match /liveActivityTokens/{installId} {
+      allow get, list: if false;
+      allow create, update: if signedIn()
+        && installId.matches('^[A-Za-z0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['fcm', 'start', 'lang', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['fcm', 'start', 'lang', 'updatedAt'])
+        && request.resource.data.fcm is string && request.resource.data.fcm.size() > 0 && request.resource.data.fcm.size() <= 4096
+        && request.resource.data.start is string && request.resource.data.start.size() <= 1024 && request.resource.data.start.matches('^[0-9a-f]{16,}$')
+        && request.resource.data.lang in ['en', 'es']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && installId.matches('^[A-Za-z0-9]{32}$');
+    }
+
     // ---------- app version (the "new version is ready" banner) ----------
     // config/app: { latestBuild, minimumBuild? }, set by the owner in the
     // Firebase console after a TestFlight build is ready. Anyone signed in

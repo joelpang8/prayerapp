@@ -1,9 +1,10 @@
+import { forgetCountdownToken } from "../lib/liveActivityToken";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { reauthenticate, revokeAppleToken, signOut } from "../auth/signIn";
 import { Button, ErrorText, fonts, makeStyles, Muted, Text, TextInput } from "../components/ui";
-import { functions } from "../firebase";
+import { db, functions } from "../firebase";
 import { t } from "../i18n";
 import { confirmed, CONFIRM_WORD, deleteAccountOnServer, forgetAccountOnDevice, whatIsDeleted } from "../lib/account";
 import { useReadySession } from "../session/SessionProvider";
@@ -29,6 +30,9 @@ export default function DeleteAccountScreen() {
         // Apple asks apps to revoke its sign-in when an account is deleted.
         await revokeAppleToken(again.appleAuthorizationCode).catch((err) => console.warn("Apple token revoke failed", err));
       }
+      // The anonymous countdown token isn't linked to the account, so the
+      // server can't find it: this phone deletes it first, while signed in.
+      await forgetCountdownToken(db).catch(() => {});
       await deleteAccountOnServer(functions);
       await forgetAccountOnDevice(profile.uid);
       await signOut().catch(() => {});

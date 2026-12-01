@@ -1,0 +1,49 @@
+diff --git a/node_modules/expo-live-activity/ios/ExpoLiveActivityModule.swift b/node_modules/expo-live-activity/ios/ExpoLiveActivityModule.swift
+index 6fdf9f5..e79d087 100644
+--- a/node_modules/expo-live-activity/ios/ExpoLiveActivityModule.swift
++++ b/node_modules/expo-live-activity/ios/ExpoLiveActivityModule.swift
+@@ -145,6 +145,8 @@ public class ExpoLiveActivityModule: Module {
+     Task {
+       for await data in Activity<LiveActivityAttributes>.pushToStartTokenUpdates {
+         let token = data.reduce("") { $0 + String(format: "%02x", $1) }
++        // PrayAlong patch: kept so the app can read it after starting up.
++        latestPushToStartToken = token
+         sendPushToStartToken(activityPushToStartToken: token)
+       }
+     }
+@@ -188,6 +190,9 @@ public class ExpoLiveActivityModule: Module {
+     }
+   }
+ 
++  // PrayAlong patch: the latest push-to-start token, for getPushToStartToken.
++  private var latestPushToStartToken: String?
++
+   private var pushNotificationsEnabled: Bool {
+     Bundle.main.object(forInfoDictionaryKey: "ExpoLiveActivity_EnablePushNotifications") as? Bool
+       ?? false
+@@ -205,6 +210,25 @@ public class ExpoLiveActivityModule: Module {
+ 
+     Events("onTokenReceived", "onPushToStartTokenReceived", "onStateChange")
+ 
++    // PrayAlong patch: read the push-to-start token (events sent before the
++    // app listened are otherwise lost), list running activities, and end
++    // them all (a countdown started by the server has no id the app knows).
++    Function("getPushToStartToken") { () -> String? in
++      return self.latestPushToStartToken
++    }
++
++    Function("activityIds") { () -> [String] in
++      guard #available(iOS 16.2, *) else { return [] }
++      return Activity<LiveActivityAttributes>.activities.map { $0.id }
++    }
++
++    AsyncFunction("endAllActivities") { () async in
++      guard #available(iOS 16.2, *) else { return }
++      for activity in Activity<LiveActivityAttributes>.activities {
++        await activity.end(nil, dismissalPolicy: .immediate)
++      }
++    }
++
+     Function("startActivity") {
+       (state: LiveActivityState, maybeConfig: LiveActivityConfig?) -> String in
+       guard #available(iOS 16.2, *) else { throw UnsupportedOSException("16.2") }

@@ -1,3 +1,4 @@
+import { buildLiveActivityStart, isDeadToken, TOKEN_MAX_AGE_MS } from "./liveActivityPush";
 import { initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getFunctions } from "firebase-admin/functions";
@@ -194,6 +195,9 @@ export const planDailyPrompt = onSchedule(
   async () => {
     const dateKey = dateKeyIn(new Date(), PROMPT_WINDOW.timeZone);
     const result = await planPrompt(dateKey);
+    // Housekeeping: countdown tokens from phones that stopped opening the app.
+    const forgotten = await forgetOldCountdownTokens().catch(() => 0);
+    if (forgotten) logger.info("old countdown tokens forgotten", { count: forgotten });
     // Deliberately doesn't log the moment: it stays secret until it fires.
     logger.info("daily prompt planned", { dateKey, result });
   },
@@ -251,6 +255,9 @@ export const firePrompt = onTaskDispatched<{ dateKey: string }>(
     const messageId = process.env.FUNCTIONS_EMULATOR === "true" ? "emulator-dry-run" : await getMessaging().send(message);
     await scheduleRef.update({ sentAt: FieldValue.serverTimestamp(), messageId });
     logger.info("daily prompt sent", { dateKey: req.data.dateKey, messageId });
+    // The Lock Screen countdown for phones that asked for it (anonymous tokens).
+    // Never fails the prompt: the notification above has already gone.
+    await startCountdowns(req.data.dateKey, claimed.firedAt.toDate()).catch((err) => logger.warn("countdowns failed", { code: err?.code }));
   },
 );
 
@@ -396,3 +403,50 @@ export const notifyFriendRequest = onDocumentCreated("follows/{followId}", async
   if (back.exists) return;
   await notifyOwner(f.followeeId, "requests", f.followerId, async (_prefs, name) => ({ kind: "requests", name }));
 });
+
+/**
+ * Starts the Lock Screen countdown on every phone with an anonymous token
+ * (liveActivityTokens), in batches. Tokens FCM says are gone are deleted.
+ * Logs counts only.
+ */
+export async function startCountdowns(promptId: string, firedAt: Date): Promise<{ sent: number; removed: number }> {
+  const db = getFirestore();
+  const snap = await db.collection("liveActivityTokens").get();
+  const docs = snap.docs.filter((d) => {
+    const t = d.data();
+    return typeof t.fcm === "string" && typeof t.start === "string";
+  });
+  let sent = 0;
+  let removed = 0;
+  for (let i = 0; i < docs.length; i += 500) {
+    const chunk = docs.slice(i, i + 500);
+    const messages = chunk.map((d) => {
+      const t = d.data();
+      return buildLiveActivityStart({ promptId, firedAt, token: { fcm: t.fcm, start: t.start, lang: t.lang === "es" ? "es" : "en" } });
+    });
+    if (process.env.FUNCTIONS_EMULATOR === "true") {
+      // No FCM in the emulators: record how many would be sent, for tests.
+      await db.collection("_notifyDryRun").add({ countdowns: messages.length, promptId });
+      sent += messages.length;
+      continue;
+    }
+    const result = await getMessaging().sendEach(messages);
+    for (const [k, r] of result.responses.entries()) {
+      if (r.success) sent++;
+      else if (isDeadToken(r.error?.code)) {
+        await chunk[k].ref.delete().catch(() => {});
+        removed++;
+      }
+    }
+  }
+  logger.info("countdowns sent", { sent, removed, total: docs.length });
+  return { sent, removed };
+}
+
+/** Forgets countdown tokens no phone has refreshed in a long while (deleted apps). */
+export async function forgetOldCountdownTokens(now = new Date()): Promise<number> {
+  const db = getFirestore();
+  const old = await db.collection("liveActivityTokens").where("updatedAt", "<", Timestamp.fromMillis(now.getTime() - TOKEN_MAX_AGE_MS)).get();
+  for (const d of old.docs) await d.ref.delete();
+  return old.size;
+}

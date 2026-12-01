@@ -34,6 +34,13 @@ function messaging() {
   return loaded;
 }
 
+/** This phone's FCM registration token (push builds only), for the Lock Screen countdown push. */
+export async function getFcmToken(): Promise<string | null> {
+  const fm = messaging();
+  if (!fm) return null;
+  return fm.m.getToken(fm.instance).catch(() => null);
+}
+
 /** Subscribe or unsubscribe this phone. Safe to call repeatedly. */
 export async function setPromptSubscription(on: boolean): Promise<void> {
   const fm = messaging();

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import * as LiveActivity from "expo-live-activity";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
@@ -46,6 +47,24 @@ function verseLabel(refId: string | null): string | null {
   }
 }
 
+/** The patched module's extras (patches/expo-live-activity+0.4.2.patch). */
+type Extras = { activityIds?: () => string[]; endAllActivities?: () => Promise<void> };
+const extras = (): Extras | null => requireOptionalNativeModule<Extras>("ExpoLiveActivity");
+
+/** Countdowns on the Lock Screen now, including one the server started (whose id the app didn't make). */
+function runningIds(): string[] {
+  try {
+    return extras()?.activityIds?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Ends every countdown, including one the server started. */
+async function endAll(): Promise<void> {
+  await extras()?.endAllActivities?.().catch(() => {});
+}
+
 function stop(r: Running) {
   try {
     LiveActivity.stopActivity(r.activityId, { title: t("today.timeToPray"), subtitle: "" });
@@ -79,12 +98,21 @@ export function useLiveActivity(): void {
     (async () => {
       if (running.current === undefined) running.current = await loadRunning();
       if (!live) return;
+      // A countdown the server started (push-to-start) for this prompt: adopt
+      // it rather than start a second one.
+      const pushed = runningIds();
+      if (!running.current && pushed.length > 0 && prompt) {
+        running.current = { promptId: prompt.id, activityId: pushed[0] };
+        await saveRunning(running.current);
+      }
       const plan = planLiveActivity({ enabled, prompt, posted, running: running.current, now: Date.now() });
       if (plan.kind === "stop" || (plan.kind === "start" && plan.stop)) {
         stop(plan.kind === "stop" ? plan.stop : plan.stop!);
         running.current = null;
         await saveRunning(null);
       }
+      // Nothing should be showing: end any countdown the server started too.
+      if (plan.kind === "stop" || plan.kind === "none") await endAll();
       if (plan.kind === "start") {
         const activityId = LiveActivity.startActivity(state(plan.countdownTo, plan.onTimeUntil, prompt?.verseRef ?? null), CONFIG);
         if (activityId) {
