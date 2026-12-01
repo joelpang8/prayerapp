@@ -105,8 +105,8 @@ export function buildPromptMessage(opts: { promptId: string; firedAt: Date; vers
   return {
     topic: opts.topic ?? PROMPT_TOPIC,
     notification: occasionFor(opts.promptId) === "thanksgiving"
-      ? { title: "Happy Thanksgiving 🙏", body: "What are you thankful for? Pause and give thanks right now. You have 2 minutes." }
-      : { title: "Time to pray", body: "Pause and pray right now. You have 2 minutes." },
+      ? { title: "Happy Thanksgiving 🙏", body: "What are you thankful for? Pause and give thanks right now. You have two minutes." }
+      : { title: "Time to pray", body: "Pause and pray right now. You have two minutes." },
     // The countdown runs from the server's firedAt, not from arrival.
     data: {
       kind: "prompt",

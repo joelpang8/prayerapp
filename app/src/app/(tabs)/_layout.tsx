@@ -15,6 +15,7 @@ import { useBlocked } from "../../session/hooks";
 import { useFriendGraph } from "../../session/SessionProvider";
 import { useLiveActivity } from "../../session/useLiveActivity";
 import { useReminder } from "../../session/useReminder";
+import { useLookBack } from "../../session/useLookBack";
 import { useActivitySubscription } from "../../session/useActivityNotifications";
 import { useMyCircles } from "../../session/useCircles";
 import { useCircleReminders } from "../../session/useCircleReminders";
@@ -77,6 +78,11 @@ export default function TabsLayout() {
       router.push({ pathname: "/circle/[id]", params: { id: data.circleId } });
       return;
     }
+    // The weekly "look back" reminder opens Prayers.
+    if (data?.kind === "lookBack") {
+      router.navigate("/prayers");
+      return;
+    }
     if (data?.kind === "activity") {
       // A friend request opens Activity, to accept or decline right there.
       if (data.activity === "requests") router.push("/activity");
@@ -99,6 +105,8 @@ export default function TabsLayout() {
   useLiveActivity();
   // The opt-in "haven't prayed yet" reminder, scheduled on this phone.
   useReminder();
+  // The weekly "look back" reminder, if turned on.
+  useLookBack();
   // Push builds: this phone gets the daily "Time to pray" push only while the
   // app's notifications switch is on and the phone allows notifications.
   const permission = useNotificationPermission();

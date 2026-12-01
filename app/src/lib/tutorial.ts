@@ -9,6 +9,11 @@ export type TutorialPage = { icon: IconName; title: string; body: string };
 
 const minutes = RESPOND_WINDOW_MS / 60_000;
 
+/** Numbers up to ten in words ("two minutes"), as in formal writing; larger ones as digits. */
+export function spelled(n: number): string {
+  return Number.isInteger(n) && n >= 1 && n <= 10 ? t(`number.${n}` as Parameters<typeof t>[0]) : String(n);
+}
+
 /**
  * "How PrayAlong works": three short pages, shown once right after someone
  * sets up their profile, and any time from Settings. Nothing is stored:
@@ -17,7 +22,7 @@ const minutes = RESPOND_WINDOW_MS / 60_000;
  */
 export function tutorialPages(): readonly TutorialPage[] {
   return [
-    { icon: "notifications-outline", title: t("intro.moment.title"), body: t("intro.moment.body", { minutes }) },
+    { icon: "notifications-outline", title: t("intro.moment.title"), body: t("intro.moment.body", { minutes: spelled(minutes) }) },
     { icon: "people-outline", title: t("intro.friends.title"), body: t("intro.friends.body") },
     { icon: "lock-closed-outline", title: t("intro.private.title"), body: t("intro.private.body") },
   ];

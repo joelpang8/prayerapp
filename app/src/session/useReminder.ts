@@ -1,12 +1,13 @@
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { t } from "../i18n";
-import { planReminder, REMINDER_ID, useReminderEnabled } from "../lib/reminder";
+import { planReminder, REMINDER_ID, useReminderEnabled, useReminderWhen } from "../lib/reminder";
 import { useLatestPrompt, useMyPosts, useOutbox } from "./hooks";
 
 /** Schedules or cancels the opt-in reminder (lib/reminder.ts) as things change. */
 export function useReminder(): void {
   const enabled = useReminderEnabled();
+  const when = useReminderWhen();
   const { prompt } = useLatestPrompt();
   const { posts, loaded } = useMyPosts();
   const { items: queued } = useOutbox();
@@ -14,7 +15,7 @@ export function useReminder(): void {
 
   useEffect(() => {
     if (!loaded) return;
-    const plan = planReminder({ enabled, prompt, posted, now: Date.now() });
+    const plan = planReminder({ enabled, prompt, posted, now: Date.now(), when });
     // One reminder at most: replace whatever was scheduled before.
     void Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {}).then(() => {
       if (plan.kind !== "schedule") return;
@@ -24,5 +25,5 @@ export function useReminder(): void {
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(plan.at) },
       }).then(() => {}, (err) => console.warn("reminder failed", err));
     });
-  }, [enabled, prompt, posted, loaded]);
+  }, [enabled, prompt, posted, loaded, when]);
 }

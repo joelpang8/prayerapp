@@ -31,3 +31,16 @@ describe("remind me if I haven't prayed", () => {
     expect(hook).not.toMatch(/promptSchedule/);
   });
 });
+
+describe("the evening option", () => {
+  test("8 PM on the phone the day the prompt went out, never sooner than 30 minutes after it", () => {
+    const morning = { id: "20261201", firedAt: new Date(2026, 11, 1, 10, 15) };
+    const eight = new Date(2026, 11, 1, 20, 0).getTime();
+    expect(planReminder({ enabled: true, prompt: morning, posted: false, now: morning.firedAt.getTime(), when: "evening" }))
+      .toEqual({ kind: "schedule", at: eight, promptId: "20261201" });
+    const lateEvening = { id: "20261201", firedAt: new Date(2026, 11, 1, 20, 45) };
+    expect(planReminder({ enabled: true, prompt: lateEvening, posted: false, now: lateEvening.firedAt.getTime(), when: "evening" }))
+      .toEqual({ kind: "schedule", at: lateEvening.firedAt.getTime() + REMINDER_AFTER_MS, promptId: "20261201" });
+    expect(planReminder({ enabled: true, prompt: morning, posted: true, now: morning.firedAt.getTime(), when: "evening" })).toEqual({ kind: "cancel" });
+  });
+});

@@ -13,7 +13,8 @@ import { APPEARANCE_OPTIONS, setAppearance, useAppearance } from "../lib/appeara
 import { setLiveActivityEnabled, useLiveActivityEnabled } from "../lib/liveActivity";
 import { openPrivacyPolicy, sendFeedback } from "../lib/links";
 import { crashReportsAvailable, setCrashReportsEnabled, useCrashReportsEnabled } from "../lib/crashReports";
-import { setReminderEnabled, useReminderEnabled } from "../lib/reminder";
+import { setReminderEnabled, setReminderWhen, useReminderEnabled, useReminderWhen } from "../lib/reminder";
+import { setLookBackEnabled, useLookBackEnabled } from "../lib/lookBack";
 import { setShowPrayingNames, useShowPrayingNames } from "../lib/prayingPrefs";
 import { setTextSize, TEXT_SIZES, useTextSize } from "../lib/textSize";
 import { openPhoneSettings, setNotificationsEnabled, useNotificationPermission, useNotificationsEnabled } from "../lib/notifications";
@@ -47,6 +48,8 @@ export default function SettingsScreen() {
   const colors = useColors();
   const liveActivity = useLiveActivityEnabled();
   const reminder = useReminderEnabled();
+  const reminderWhen = useReminderWhen();
+  const lookBack = useLookBackEnabled();
 
   async function toggleNotifications(on: boolean) {
     setNotificationsEnabled(on);
@@ -106,13 +109,38 @@ export default function SettingsScreen() {
         )}
         <InfoLabel
           label={t("settings.reminder")}
-          info={reminder ? t("settings.reminderOn") : t("settings.reminderOff")}
+          info={reminder ? (reminderWhen === "evening" ? t("settings.reminderOnEvening") : t("settings.reminderOn")) : t("settings.reminderOff")}
           right={
             <Switch
               value={reminder}
               onValueChange={setReminderEnabled}
               trackColor={{ true: colors.accent, false: colors.border }}
               accessibilityLabel={t("settings.reminder")}
+            />
+          }
+        />
+        {reminder && (
+          <SelectField
+            title={t("settings.reminderWhen")}
+            value={reminderWhen}
+            onChange={(v) => setReminderWhen(v === "evening" ? "evening" : "soon")}
+            options={[
+              { value: "soon", label: t("settings.reminderSoon") },
+              { value: "evening", label: t("settings.reminderEvening") },
+            ]}
+            placeholder={t("settings.reminderWhen")}
+            noneLabel={null}
+          />
+        )}
+        <InfoLabel
+          label={t("settings.lookBack")}
+          info={t("settings.lookBackNote")}
+          right={
+            <Switch
+              value={lookBack}
+              onValueChange={(v) => { void setLookBackEnabled(v); }}
+              trackColor={{ true: colors.accent, false: colors.border }}
+              accessibilityLabel={t("settings.lookBack")}
             />
           }
         />

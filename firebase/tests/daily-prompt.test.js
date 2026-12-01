@@ -161,7 +161,7 @@ describe("Thanksgiving", () => {
   test("asks what you're thankful for, with a thanksgiving verse", () => {
     expect(verseForDate("20261126")).toBe("PSA.100.4");
     const m = buildPromptMessage({ promptId: "20261126", firedAt: new Date("2026-11-26T18:00:00Z"), verseRef: "PSA.100.4" });
-    expect(m.notification).toEqual({ title: "Happy Thanksgiving 🙏", body: "What are you thankful for? Pause and give thanks right now. You have 2 minutes." });
+    expect(m.notification).toEqual({ title: "Happy Thanksgiving 🙏", body: "What are you thankful for? Pause and give thanks right now. You have two minutes." });
     expect(buildPromptMessage({ promptId: "20261127", firedAt: new Date() }).notification.title).toBe("Time to pray");
   });
 });

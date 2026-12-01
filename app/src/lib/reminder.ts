@@ -11,6 +11,10 @@ import { useSyncExternalStore } from "react";
 export const REMINDER_AFTER_MS = 30 * 60_000;
 export const REMINDER_ID = "prayalong-reminder";
 
+/** When the reminder comes: 30 minutes after the moment, or in the evening (8 PM on the phone). */
+export type ReminderWhen = "soon" | "evening";
+export const EVENING_HOUR = 20;
+
 export type ReminderPlan = { kind: "schedule"; at: number; promptId: string } | { kind: "cancel" };
 
 export function planReminder(input: {
@@ -19,21 +23,31 @@ export function planReminder(input: {
   /** I've posted for this prompt, or a post is waiting to send. */
   posted: boolean;
   now: number;
+  /** Default "soon" (30 minutes after). */
+  when?: ReminderWhen;
 }): ReminderPlan {
-  const { enabled, prompt, posted, now } = input;
+  const { enabled, prompt, posted, now, when = "soon" } = input;
   if (!enabled || !prompt || posted) return { kind: "cancel" };
-  const at = prompt.firedAt.getTime() + REMINDER_AFTER_MS;
+  const soon = prompt.firedAt.getTime() + REMINDER_AFTER_MS;
+  // Evening: 8 PM on the phone the day the prompt went out, and never sooner
+  // than 30 minutes after it (a late-evening prompt gets the usual reminder).
+  const evening = new Date(prompt.firedAt);
+  evening.setHours(EVENING_HOUR, 0, 0, 0);
+  const at = when === "evening" ? Math.max(evening.getTime(), soon) : soon;
   // Already past: no reminder now (I'm in the app anyway).
   return at > now ? { kind: "schedule", at, promptId: prompt.id } : { kind: "cancel" };
 }
 
 const KEY = "reminder.enabled";
+const WHEN_KEY = "reminder.when";
 let enabled = false;
+let when: ReminderWhen = "soon";
 const listeners = new Set<() => void>();
 
 export async function loadReminderPref(): Promise<void> {
   try {
     enabled = (await AsyncStorage.getItem(KEY)) === "1";
+    when = (await AsyncStorage.getItem(WHEN_KEY)) === "evening" ? "evening" : "soon";
   } catch {
     // Off.
   }
@@ -53,4 +67,14 @@ const subscribe = (l: () => void) => {
 
 export function useReminderEnabled(): boolean {
   return useSyncExternalStore(subscribe, () => enabled);
+}
+
+export function setReminderWhen(value: ReminderWhen): void {
+  when = value;
+  for (const l of listeners) l();
+  AsyncStorage.setItem(WHEN_KEY, value).catch(() => {});
+}
+
+export function useReminderWhen(): ReminderWhen {
+  return useSyncExternalStore(subscribe, () => when);
 }

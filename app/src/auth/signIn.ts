@@ -13,6 +13,7 @@ import {
 } from "firebase/auth";
 import { auth, usingEmulators } from "../firebase";
 import { REMINDER_ID } from "../lib/reminder";
+import { LOOK_BACK_ID } from "../lib/lookBack";
 import { setActivitySubscription } from "../lib/push";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -131,6 +132,7 @@ export async function revokeAppleToken(authorizationCode: string): Promise<void>
 export async function signOut(): Promise<void> {
   // A reminder scheduled for this account shouldn't fire after signing out.
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(LOOK_BACK_ID).catch(() => {});
   // Stop listening for this account's opt-in notifications on this phone.
   const uid = auth.currentUser?.uid;
   if (uid) {

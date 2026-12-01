@@ -13,7 +13,8 @@ describe("How PrayAlong works", () => {
   });
 
   test("the daily moment says the real time to pray", () => {
-    expect(TUTORIAL_PAGES[0].body).toContain(`${RESPOND_WINDOW_MS / 60_000} minutes`);
+    expect(RESPOND_WINDOW_MS).toBe(2 * 60_000);
+    expect(TUTORIAL_PAGES[0].body).toContain("Take two minutes to stop, pray, and share a photo and a few words with the verse of the day.");
   });
 
   test("gentle wording: no scores, streaks or 'missed'", () => {
@@ -25,7 +26,7 @@ describe("How PrayAlong works", () => {
     try {
       const pages = tutorialPages();
       expect(pages.map((p) => p.title)).toEqual(["Un momento al día", "Solo tus amigos", "Algunas oraciones son solo para ti"]);
-      expect(pages[0].body).toContain(`${RESPOND_WINDOW_MS / 60_000} minutos`);
+      expect(pages[0].body).toContain("dos minutos");
       for (const p of pages) {
         expect(p.body.length).toBeLessThan(340);
         expect(`${p.title} ${p.body}`).not.toMatch(/perdiste|racha|meta|puntuaci|fallaste/i);
