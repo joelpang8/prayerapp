@@ -418,6 +418,8 @@ export async function startCountdowns(promptId: string, firedAt: Date): Promise<
   });
   let sent = 0;
   let removed = 0;
+  // Why sends failed, by FCM error code only (never which phone), for debugging.
+  const failed: Record<string, number> = {};
   for (let i = 0; i < docs.length; i += 500) {
     const chunk = docs.slice(i, i + 500);
     const messages = chunk.map((d) => {
@@ -433,13 +435,17 @@ export async function startCountdowns(promptId: string, firedAt: Date): Promise<
     const result = await getMessaging().sendEach(messages);
     for (const [k, r] of result.responses.entries()) {
       if (r.success) sent++;
-      else if (isDeadToken(r.error?.code)) {
-        await chunk[k].ref.delete().catch(() => {});
-        removed++;
+      else {
+        const code = r.error?.code ?? "unknown";
+        failed[code] = (failed[code] ?? 0) + 1;
+        if (isDeadToken(code)) {
+          await chunk[k].ref.delete().catch(() => {});
+          removed++;
+        }
       }
     }
   }
-  logger.info("countdowns sent", { sent, removed, total: docs.length });
+  logger.info("countdowns sent", { sent, removed, total: docs.length, failed });
   return { sent, removed };
 }
 
